@@ -12,6 +12,8 @@ function NavIcon({ className }: { className?: string }) {
 }
 
 export function Navbar() {
+  const { user, logout } = useAuth()
+
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
@@ -27,16 +29,26 @@ export function Navbar() {
 
         <nav className="flex items-center gap-2 text-sm">
           <a
-            href="#extract"
+            href="/#extract"
             className="rounded-full bg-blue-50 px-4 py-2 font-medium text-blue-700 transition hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
           >
             Extract
           </a>
-          <span aria-disabled="true" className="rounded-full px-4 py-2 font-medium text-slate-400">
+          <NavLink
+            to="/history"
+            className={({ isActive }) => [
+              'rounded-full px-4 py-2 font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2',
+              isActive ? 'bg-blue-50 text-blue-700 hover:bg-blue-100' : 'text-slate-500 hover:bg-slate-100',
+            ].join(' ')}
+          >
             History
-          </span>
+          </NavLink>
+          <span className="hidden max-w-32 truncate px-2 text-slate-500 sm:inline" title={user?.email}>{user?.display_name}</span>
+          <button type="button" onClick={() => void logout()} className="rounded-full px-3 py-2 font-medium text-slate-500 hover:bg-slate-100">Sign out</button>
         </nav>
       </div>
     </header>
   )
 }
+import { NavLink } from 'react-router'
+import { useAuth } from '../../context/AuthContext'

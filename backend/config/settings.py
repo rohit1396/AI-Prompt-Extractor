@@ -1,6 +1,9 @@
 import os
+import sys
 from pathlib import Path
 from urllib.parse import unquote, urlparse
+
+from dotenv import load_dotenv
 
 """
 Django settings for config project.
@@ -16,6 +19,9 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = BASE_DIR.parent
+
+load_dotenv(ROOT_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
@@ -43,6 +49,12 @@ def env_list(name: str, default: str) -> list[str]:
 
 
 def database_config() -> dict[str, object]:
+    if 'test' in sys.argv[1:]:
+        return {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'test_db.sqlite3',
+        }
+
     database_url = os.environ.get('DATABASE_URL')
     if database_url:
         parsed = urlparse(database_url)
@@ -74,7 +86,21 @@ def database_config() -> dict[str, object]:
     }
 
 
+def celery_url(name: str, default: str) -> str:
+    return os.environ.get(name, default)
+
+
 DEBUG = env_bool('DEBUG', False)
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+SENTRY_DSN = '' if 'test' in sys.argv[1:] else os.environ.get('SENTRY_DSN', '')
+SENTRY_ENVIRONMENT = os.environ.get('SENTRY_ENVIRONMENT', 'development')
+SENTRY_RELEASE = os.environ.get('SENTRY_RELEASE', '') or None
+SENTRY_TRACES_SAMPLE_RATE = float(os.environ.get('SENTRY_TRACES_SAMPLE_RATE', '0'))
+USE_CLOUDINARY_STORAGE = env_bool('USE_CLOUDINARY_STORAGE', False)
+CLOUDINARY_CLOUD_NAME = os.environ.get('CLOUDINARY_CLOUD_NAME', '')
+CLOUDINARY_API_KEY = os.environ.get('CLOUDINARY_API_KEY', '')
+CLOUDINARY_API_SECRET = os.environ.get('CLOUDINARY_API_SECRET', '')
+CLOUDINARY_UPLOAD_FOLDER = os.environ.get('CLOUDINARY_UPLOAD_FOLDER', 'promptlens/extractions')
 
 
 ALLOWED_HOSTS = env_list(
@@ -135,6 +161,15 @@ DATABASES = {
     'default': database_config(),
 }
 
+CELERY_BROKER_URL = celery_url('CELERY_BROKER_URL', 'redis://localhost:6379/0')
+CELERY_RESULT_BACKEND = celery_url('CELERY_RESULT_BACKEND', CELERY_BROKER_URL)
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TIMEZONE = 'UTC'
+CELERY_TASK_ALWAYS_EAGER = env_bool('CELERY_TASK_ALWAYS_EAGER', False)
+CELERY_TASK_EAGER_PROPAGATES = env_bool('CELERY_TASK_EAGER_PROPAGATES', True)
+
 
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
@@ -181,6 +216,7 @@ CORS_ALLOWED_ORIGINS = [
         'http://localhost:5173',
     ),
 ]
+CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = [
     *env_list(
@@ -188,6 +224,27 @@ CSRF_TRUSTED_ORIGINS = [
         'http://localhost:5173',
     ),
 ]
+
+if SENTRY_DSN:
+    import sentry_sdk
+
+    from .sentry import before_send
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=SENTRY_ENVIRONMENT,
+        release=SENTRY_RELEASE,
+        traces_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
+        send_default_pii=False,
+        before_send=before_send,
+    )
+
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', not DEBUG)
+SESSION_COOKIE_SAMESITE = os.environ.get('SESSION_COOKIE_SAMESITE', 'Lax' if DEBUG else 'None')
+CSRF_COOKIE_SECURE = env_bool('CSRF_COOKIE_SECURE', not DEBUG)
+CSRF_COOKIE_SAMESITE = os.environ.get('CSRF_COOKIE_SAMESITE', 'Lax' if DEBUG else 'None')
+CSRF_COOKIE_HTTPONLY = False
 
 REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': [
